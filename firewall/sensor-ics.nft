@@ -14,9 +14,14 @@
 #             else a hijacked box would attempt is dropped and logged under
 #             the kernel prefix "honeynet egress-drop".
 #
-# Port set below matches Conpot's `default` (Siemens S7) template as published
-# by T-Pot (docker/conpot/docker-compose.yml): 80, 102, 502, 44818 tcp and
-# 161, 47808 udp. Extend ics_tcp / ics_udp for other templates:
+# Port set below is the Siemens S7-300 native surface: S7comm (102), web (80)
+# and SNMP (161/udp) - what a real S7-300 PROFINET CPU actually exposes. It
+# deliberately does NOT open Modbus (502), EtherNet/IP (44818) or BACnet
+# (47808), which a Siemens S7 does not speak natively; opening them next to
+# S7comm is itself a honeypot tell. Conpot's default template answers all of
+# them, but this firewall keeps the internet to the believable surface.
+# Add ports only for a device that really has them:
+#   Modbus 502/tcp · EtherNet/IP 44818/tcp · BACnet 47808/udp ·
 #   IEC104 2404/tcp · IPMI 623/udp · guardian_ast 10001/tcp ·
 #   kamstrup_382 1025,50100/tcp · Conpot FTP host-port 2121/tcp.
 #
@@ -35,8 +40,8 @@ define admin_wg    = 10.77.0.2
 define hive_pub_ip = 203.0.113.1
 define admin_ips   = { 203.0.113.10 }
 
-define ics_tcp = { 80, 102, 502, 44818 }
-define ics_udp = { 161, 47808 }
+define ics_tcp = { 80, 102 }      # Siemens S7-300 native: web + S7comm. Add 502/44818 only if the device really has them.
+define ics_udp = { 161 }          # SNMP. Add 47808 (BACnet) only for a BACnet device.
 
 table inet honeynet
 delete table inet honeynet

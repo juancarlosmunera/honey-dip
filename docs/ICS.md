@@ -88,6 +88,60 @@ changing the databus changes them everywhere at once — which is the point:
 Pick a device that actually exists and whose firmware version is real; a
 `MajorMinorRevision` that no real unit ever shipped is itself a tell.
 
+## Concrete profile: Siemens S7-300 (recommended)
+
+Siemens is the strongest choice here, for a specific reason: **Conpot's S7comm
+module emulates classic S7comm, the S7-300/400 protocol.** The S7-1200/1500 use
+S7comm-plus, which Conpot does not emulate — so a honeypot claiming to be an
+S7-1500 in SNMP while answering classic S7comm on tcp/102 contradicts itself
+under a knowledgeable probe. An **S7-300 CPU 315-2 PN/DP** is consistent with
+what Conpot actually speaks and is still very widely fielded, so it reads as a
+real, if mature, installation.
+
+The identity is in `ics/siemens-s7-300/identity.env` — real Siemens catalogue
+values and real string formats:
+
+- Model `CPU 315-2 PN/DP`, order number (MLFB) `6ES7 315-2EH13-0AB0`, FW `V2.6`.
+- SNMP `sysDescr` in Siemens' real shape:
+  `Siemens, SIMATIC S7, CPU 315-2 PN/DP, 6ES7 315-2EH13-0AB0, HW: 3, FW: V2.6`
+  (verified format from a real S7 walk: `Siemens, SIMATIC S7, CPU1511-1 PN,
+  6ES7 511-1AK00-0AB0, HW: 5, FW: V1.7.0`). Siemens' enterprise OID is
+  `1.3.6.1.4.1.4329`.
+- Copyright `Original Siemens Equipment` — the real S7 string; **keep it.** Its
+  absence is itself suspicious; detection tools flag Conpot's *placeholder*
+  values, not the genuine Siemens copyright.
+
+**Protocol surface.** A real S7-300 exposes S7comm (102), SNMP (161) and a web
+server (80) — not Modbus, EtherNet/IP or BACnet. `firewall/sensor-ics.nft` is
+set to that Siemens-native surface (`ics_tcp = {80,102}`, `ics_udp = {161}`), so
+even though Conpot's default template answers the other protocols, the internet
+only ever sees the believable ones.
+
+**Apply it:**
+
+```
+# on the sensor
+ics/extract-template.sh default ~/tpotce/data/conpot/templates/s7-300
+ics/customize-identity.sh ~/tpotce/data/conpot/templates/s7-300 ics/siemens-s7-300/identity.env
+# follow its printout to set the S7comm SZL fields (order number, serial,
+# plant id, module name) in the extracted s7comm template by hand,
+# then mount the dir and set CONPOT_TEMPLATE (extract-template.sh prints how),
+# and: systemctl restart tpot
+```
+
+**Verify it answers consistently** (from off the mesh), identity must agree
+across all three:
+
+```
+snmpwalk -v2c -c public <ip> 1.3.6.1.2.1.1.1.0      # -> your sysDescr
+nmap -sS -p102 --script s7-info <ip>                 # -> module, order no, serial, FW matching SNMP
+nmap -sU -p161 --script snmp-sysdescr <ip>
+```
+
+Then check Shodan: `product:conpot` should NOT match your IP, and Honeyscore
+should be low. If `s7-info` and `sysDescr` disagree, or a default tell shows,
+fix it before leaving it exposed.
+
 ## Principle 3: data that looks alive
 
 - **Modbus/registers:** the `<blocks>`/`<block>` values in `modbus.xml` are

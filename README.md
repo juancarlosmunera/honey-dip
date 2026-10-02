@@ -103,9 +103,11 @@ bootstrap.sh                 runs on each VPS: packages, passwordless sudo, tunn
 wireguard/gen-keys.sh        generates wg0.conf for hive, admin and each sensor
 firewall/hive.nft            nftables ruleset for the hive (bootstrap renders it)
 firewall/sensor.nft          nftables ruleset for a general sensor (bootstrap renders it)
-firewall/sensor-ics.nft      tightened ruleset for an ICS sensor: ICS ports only, strict egress
+firewall/sensor-ics.nft      ICS sensor ruleset: Siemens S7 native ports only (80/102/161), strict egress
 ics/extract-template.sh      pull Conpot's real template out of the image to customise it
-docs/ICS.md                  building a believable ICS/SCADA (Conpot) sensor: profile, identity, verification
+ics/customize-identity.sh    apply a device identity to an extracted template, stripping the default tells
+ics/siemens-s7-300/          Siemens S7-300 CPU 315-2 PN/DP identity (identity.env)
+docs/ICS.md                  building a believable ICS/SCADA (Conpot) sensor: profile, Siemens identity, verification
 scripts/check-exposure.sh    verifies what a VM exposes, from outside and over wg
 scripts/pack-samples.sh      pulls captured samples into an encrypted archive + ISO
 libvirt/isolated-net.xml     isolated libvirt network for the sandbox

@@ -22,8 +22,10 @@ command -v wg >/dev/null || { echo "wg not found (install wireguard-tools)" >&2;
 [[ "$N" =~ ^[0-9]+$ ]] && (( N >= 1 && N <= 200 )) || { echo "N_SENSORS must be 1..200" >&2; exit 1; }
 
 OUT="$(cd "$(dirname "$0")" && pwd)/out"
-if [[ -e "$OUT" ]]; then
-  echo "refusing to overwrite existing $OUT; move it away first" >&2
+# Guard the key material, not the directory: providers/*.sh park the rendered
+# cloud-init in out/ before init runs, and that must not block key generation.
+if [[ -e "$OUT/inventory.csv" || -e "$OUT/hive/private.key" || -e "$OUT/admin/private.key" ]]; then
+  echo "refusing to overwrite existing keys in $OUT; move them away first" >&2
   exit 1
 fi
 umask 077

@@ -19,10 +19,10 @@ ports Docker publishes. The VPS is the VM; the deployable unit is **one fresh
 VPS that accepts your SSH key**.
 
 ```
-providers/hetzner.sh <ssh-key-name> nbg1 hel1 ash        # optional: creates hive + 2 sensors on Hetzner
-./honeynet.sh init    <HIVE_PUBLIC_IP> 2                 # keys, local tunnel, hive web credentials
+providers/digitalocean.sh <ssh-key-name> nyc3 sgp1       # optional: creates hive + 1 sensor on DigitalOcean
+./honeynet.sh init    <HIVE_PUBLIC_IP> 1                 # keys, local tunnel, hive web credentials
 ./honeynet.sh install hive     honey@<HIVE_PUBLIC_IP>    # ~15-25 min, unattended
-./honeynet.sh install sensor01 honey@<SENSOR_IP>         # ~15 min, pairs itself with the hive
+./honeynet.sh install sensor01 honey@<SENSOR_IP> --ics   # ~15 min, pairs itself; --ics = Siemens ICS sensor
 ./honeynet.sh status
 ```
 
@@ -98,6 +98,7 @@ All three 642xx ports are reachable **only over wg0** in these rulesets.
 ```
 honeynet.sh                  init / install / pair / verify / status, from the workstation
 providers/hetzner.sh         one command: hive + sensors on Hetzner Cloud with the cloud-init below
+providers/digitalocean.sh    same, on DigitalOcean (doctl) - card/PayPal signup, no ID documents
 cloud-init/user-data.yaml    first-boot user "honey" (key, passwordless sudo) for any cloud-init provider
 bootstrap.sh                 runs on each VPS: packages, passwordless sudo, tunnel, firewall; also close / verify
 wireguard/gen-keys.sh        generates wg0.conf for hive, admin and each sensor

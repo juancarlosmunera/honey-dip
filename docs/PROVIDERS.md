@@ -59,7 +59,24 @@ The sensor type defaults to `cx33` in EU/Singapore and `cpx31` in the US
 locations (no CX series there); override with `HIVE_TYPE` and
 `SENSOR_TYPE_<location>` if a type is unavailable.
 
-## The other two, by hand
+## DigitalOcean, one command
+
+Same experience as the Hetzner provisioner, and DO's signup needs only a
+card/PayPal — no ID document, no biometric check. New accounts get $200 credit
+for 60 days, which covers a hive + sensor for roughly two months.
+
+```
+dnf install doctl
+doctl auth init                              # paste an API token (API > Tokens, read+write)
+./providers/digitalocean.sh <ssh-key-name> nyc3 sgp1   # hive in NYC, sensor in Singapore
+```
+
+It creates the droplets (Debian 13, the `honey` user via cloud-init) and prints
+the `honeynet.sh init` / `install` lines — with `--ics` on the sensor so it
+comes up as the Siemens ICS honeypot. Sizes default to s-8vcpu-16gb (hive) and
+s-4vcpu-8gb (sensor); override with `HIVE_SIZE` / `SENSOR_SIZE`.
+
+## The others, by hand
 
 Render the cloud-init once: `sed "s|SSH_PUBLIC_KEY|$(cat ~/.ssh/id_ed25519.pub)|" cloud-init/user-data.yaml > wireguard/out/user-data.yaml`
 

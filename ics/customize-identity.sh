@@ -74,5 +74,14 @@ printf '   plant identification       : %s\n' "$SIE_PLANT_ID"
 printf '   hardware / firmware        : HW %s / %s\n' "$SIE_HW_VERSION" "$SIE_FW_VERSION"
 printf '   copyright                  : %s  (keep - real Siemens string)\n' "$SIE_COPYRIGHT"
 echo
+echo "== SNMP system group (set in the snmp template / databus):"
+printf '   sysName                    : %s\n' "${SIE_SYS_NAME:-}"
+printf '   sysLocation                : %s\n' "${SIE_SYS_LOCATION:-}"
+printf '   sysContact                 : %s\n' "${SIE_SYS_CONTACT:-}"
+echo
+echo "== process values (set in the Modbus/S7 data blocks, to look live):"
+printf '   flow %s m3/h · pressure %s bar · level %s%% · pump %s\n' \
+  "${SIE_PV_FLOW_M3H:-?}" "${SIE_PV_PRESSURE_BAR:-?}" "${SIE_PV_LEVEL_PCT:-?}" "${SIE_PV_MOTOR_RUN:-?}"
+echo
 echo "a real S7-300 speaks S7comm + SNMP + web only; if you keep the Modbus"
 echo "block, it is firewalled off by sensor-ics.nft's Siemens port set anyway."

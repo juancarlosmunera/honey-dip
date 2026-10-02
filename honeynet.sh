@@ -3,7 +3,7 @@
 #
 #   ./honeynet.sh init    <HIVE_PUBLIC_IP> <N_SENSORS>   keys, local tunnel, hive web credentials
 #   ./honeynet.sh install hive     <user>@<ip>           tunnel + firewall + unattended T-Pot + reboot + checks
-#   ./honeynet.sh install sensorNN <user>@<ip>           same, then pairs it with the hive
+#   ./honeynet.sh install sensorNN <user>@<ip> [--ics]   same, pairs it; --ics = Siemens ICS (Conpot) sensor
 #   ./honeynet.sh pair    sensorNN                       pairing only (what T-Pot's deploy.sh does, unattended)
 #   ./honeynet.sh verify  <name>                         remote state, tunnel side, public side
 #   ./honeynet.sh status                                 one line per machine
@@ -122,6 +122,9 @@ cmd_init() {
 cmd_install() {
   local name=${1:?usage: install <hive|sensorNN> <user>@<ip>} target=${2:?usage: install <hive|sensorNN> <user>@<ip>}
   local role; role=$(role_of "$name")
+  local ics=0 _opt
+  for _opt in "${@:3}"; do case "$_opt" in --ics) ics=1 ;; *) die "unknown option: $_opt" ;; esac; done
+  [[ $ics == 1 && $role != sensor ]] && die "--ics applies only to a sensor"
   [[ "$target" == *@* ]] || die "target must be user@host"
   local user=${target%@*} host=${target#*@}
   [[ "$user" != root ]] || die "use a non-root sudo user; T-Pot's installer refuses root"
@@ -147,7 +150,11 @@ cmd_install() {
   say "$name: copying bootstrap, firewall ruleset and wg0.conf"
   pub_ssh "$target" 22 'mkdir -p honey-dip/firewall'
   scp -q "${SSH_BASE[@]}" -P 22 "$HERE/bootstrap.sh" "$target:honey-dip/"
-  scp -q "${SSH_BASE[@]}" -P 22 "$HERE/firewall/$role.nft" "$target:honey-dip/firewall/"
+  # --ics ships the ICS ruleset as the box's sensor.nft, so bootstrap (role
+  # sensor) loads it unchanged; everything else about a sensor is identical.
+  local fw_src="$HERE/firewall/$role.nft"
+  [[ $ics == 1 ]] && fw_src="$HERE/firewall/sensor-ics.nft"
+  scp -q "${SSH_BASE[@]}" -P 22 "$fw_src" "$target:honey-dip/firewall/$role.nft"
   scp -q "${SSH_BASE[@]}" -P 22 "$OUT/$name/wg0.conf" "$target:honey-dip/"
 
   say "$name: bootstrap (packages, passwordless sudo, tunnel, firewall)"
@@ -194,7 +201,37 @@ EOF
     echo "next: ./honeynet.sh install sensor01 <user>@<ip>"
   else
     cmd_pair "$name"
+    [[ $ics == 1 ]] && ics_customize "$name" "$user" "$wg"
   fi
+}
+
+# Stage the Siemens S7-300 Conpot identity on an ICS sensor after pairing. The
+# firewall already restricts it to Siemens-native ports; the Conpot identity
+# needs on-box docker interaction, so we copy the toolkit and print the one
+# manual step rather than blind-editing the compose file.
+ics_customize() { # name user wg
+  local name=$1 user=$2 wg=$3
+  say "$name: staging the Siemens ICS (Conpot) identity toolkit"
+  ssh "${SSH_BASE[@]}" -p 64295 "$user@$wg" 'mkdir -p honey-dip/ics/siemens-s7-300'
+  scp -q "${SSH_BASE[@]}" -P 64295 "$HERE/ics/extract-template.sh" "$HERE/ics/customize-identity.sh" "$user@$wg:honey-dip/ics/"
+  scp -q "${SSH_BASE[@]}" -P 64295 "$HERE/ics/siemens-s7-300/identity.env" "$user@$wg:honey-dip/ics/siemens-s7-300/"
+  cat <<EOF
+
+$name is up as an ICS sensor: the firewall exposes only Siemens-native ports
+(80 web, 102 S7comm, 161 SNMP). One on-box step gives Conpot the S7-300
+identity (the conpot image is already pulled):
+
+  ssh -p 64295 $user@$wg
+    cd honey-dip
+    ./ics/extract-template.sh default ~/tpotce/data/conpot/templates/s7-300
+    ./ics/customize-identity.sh ~/tpotce/data/conpot/templates/s7-300 ics/siemens-s7-300/identity.env
+    # mount that dir + set CONPOT_TEMPLATE in ~/tpotce/docker-compose.yml (docs/ICS.md), then:
+    sudo systemctl restart tpot
+
+verify the identity agrees across protocols (from your workstation):
+  snmpwalk -v2c -c public $wg 1.3.6.1.2.1.1.1.0
+  nmap -sS -p102 --script s7-info $wg
+EOF
 }
 
 cmd_pair() {

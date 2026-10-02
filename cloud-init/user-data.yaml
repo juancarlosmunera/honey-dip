@@ -1,0 +1,35 @@
+#cloud-config
+# honey-dip: first-boot config for a fresh VPS, so that honeynet.sh can log in
+# straight away as the non-root sudo user it expects.
+#
+# Render it by replacing the placeholder on the ssh_authorized_keys line with
+# your public key (providers/hetzner.sh does this; by hand it is one sed with
+# $(cat ~/.ssh/id_ed25519.pub) into wireguard/out/user-data.yaml), then pass
+# the rendered file to the provider:
+#   hcloud server create ... --user-data-from-file wireguard/out/user-data.yaml      # Hetzner
+#   doctl compute droplet create ... --user-data-file wireguard/out/user-data.yaml   # DigitalOcean
+#   vultr-cli instance create ... --userdata "$(cat wireguard/out/user-data.yaml)"   # Vultr
+#
+# Works with Hetzner, DigitalOcean, Vultr and any other cloud-init provider.
+# The user is called "honey"; T-Pot's installer refuses root and its unattended
+# mode needs passwordless sudo, which this grants.
+
+users:
+  - name: honey
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - SSH_PUBLIC_KEY
+
+ssh_pwauth: false
+
+# saves bootstrap.sh a round trip; harmless if the provider image has them
+package_update: true
+packages:
+  - sudo
+  - wireguard
+  - nftables
+  - curl
+  - wget
+  - git

@@ -1,0 +1,10 @@
+# key material and generated peer configs
+wireguard/out/
+*.key
+
+# sample archives and sandbox media
+*.7z
+*.iso
+*.tgz
+*.tar.gz
+samples/

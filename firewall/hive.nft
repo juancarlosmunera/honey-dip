@@ -1,0 +1,143 @@
+#!/usr/sbin/nft -f
+# honey-dip: nftables ruleset for the T-Pot HIVE
+#
+# Posture: the hive is invisible from the internet. The public interface
+# accepts WireGuard (UDP), which never answers an unauthenticated packet, plus
+# ping and DHCP. T-Pot's services (64294 sensor intake, 64295 SSH, 64297 web
+# UI) exist only on wg0, and even there sensors may only reach the intake.
+#
+# Why a prerouting chain: Docker publishes container ports with DNAT in
+# prerouting (priority dstnat, -100), so an `input` chain never sees that
+# traffic. `edge` runs at priority mangle (-150): after conntrack (-200), so
+# `ct state` works, and before DNAT, so it governs containers and host alike.
+#
+# Why not `flush ruleset`: Docker keeps its own tables in the same kernel
+# namespace. Flushing everything on a reload breaks container networking until
+# Docker restarts. This file only ever replaces its own table.
+#
+# Install
+#   1. set `pub` (see: ip -br link) and `admin_ips`
+#   2. cp hive.nft /etc/nftables.conf
+#   3. nft -c -f /etc/nftables.conf && systemctl enable --now nftables
+#   Fedora / Alma / Rocky: systemctl disable --now firewalld first.
+#   Reload after edits: nft -f /etc/nftables.conf
+#
+# Break-glass: the two rules tagged BREAK-GLASS let `admin_ips` reach SSH on
+# the public interface. Delete them once SSH over wg0 is proven.
+
+define pub      = "eth0"
+define wg       = "wg0"
+define wg_port  = 51820
+define wg_net   = 10.77.0.0/24
+define admin_wg = 10.77.0.2
+define admin_ips = { 203.0.113.10 }   # your CURRENT public IP during bootstrap
+
+table inet honeynet
+delete table inet honeynet
+
+table inet honeynet {
+
+  ct helper ftp-std  { type "ftp"  protocol tcp; }
+  ct helper tftp-std { type "tftp" protocol udp; }
+
+  # ---- what the internet may reach, decided before Docker's DNAT -----------
+  chain edge {
+    type filter hook prerouting priority mangle; policy accept;
+    iifname != $pub return
+    ct state established,related return
+    udp dport $wg_port return
+    udp sport 67 udp dport 68 return comment "DHCP"
+    meta l4proto { icmp, icmpv6 } return
+    ip saddr $admin_ips tcp dport { 22, 64295 } return comment "BREAK-GLASS"
+    counter drop comment "the hive is invisible"
+  }
+
+  # ---- traffic for this host -----------------------------------------------
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iifname $pub jump in_pub
+    iifname $wg  jump in_wg
+    accept comment "lo and Docker bridges"
+  }
+
+  chain in_pub {
+    udp dport $wg_port accept
+    udp sport 67 udp dport 68 accept comment "DHCP"
+    icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 20/second accept
+    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-redirect, echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
+    ip saddr $admin_ips tcp dport { 22, 64295 } accept comment "BREAK-GLASS"
+    counter drop
+  }
+
+  chain in_wg {
+    # 22 only matters until T-Pot moves sshd to 64295
+    ip saddr $admin_wg tcp dport { 22, 64295, 64297 } accept
+    ip saddr $wg_net   tcp dport 64294 accept comment "sensor intake"
+    ip saddr $wg_net   icmp type echo-request accept
+    counter drop
+  }
+
+  # ---- routed traffic: containers, and admin -> sensors through the hub ----
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iifname $wg ip saddr $admin_wg accept comment "admin -> sensors (hairpin) and -> hive containers"
+    iifname $wg ip saddr $wg_net tcp dport 64294 accept comment "intake, if nginx is ever a bridged container"
+    oifname $pub jump egress
+    iifname != { $pub, $wg } oifname != { $pub, $wg } accept comment "bridge to bridge"
+    counter drop
+  }
+
+  # ---- what this host and its containers may send out ----------------------
+  chain output {
+    type filter hook output priority filter; policy drop;
+    ct state established,related accept
+    oif lo accept
+    oifname $wg accept comment "deploy.sh and ssh to sensors"
+    oifname $pub jump egress
+    accept comment "Docker bridges"
+  }
+
+  # Only new connections get here; replies were accepted above.
+  chain egress {
+    udp sport $wg_port accept comment "hub -> sensors"
+    udp dport $wg_port accept
+    udp dport { 53, 123 } accept
+    tcp dport 53 accept
+    udp sport 68 udp dport 67 accept comment "DHCP"
+    meta l4proto { icmp, icmpv6 } accept
+
+    # a compromised hive must not become a scanner, relay or pivot
+    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16 } jump logdrop
+    ip6 daddr fc00::/7 jump logdrop
+    tcp dport { 22, 23, 25, 110, 135, 139, 143, 445, 465, 587, 993, 995, 1433, 3306, 3389, 5432, 5900, 6379 } jump logdrop
+    udp dport { 137, 138, 1900, 11211 } jump logdrop
+
+    # updates, image pulls, T-Pot's own needs
+    tcp dport { 21, 80, 443 } accept
+    udp dport 69 accept
+    tcp dport 1024-65535 limit rate 60/minute burst 120 packets accept comment "capped so a breakout cannot scan"
+    udp dport 1024-65535 limit rate 60/minute burst 120 packets accept
+    jump logdrop
+  }
+
+  chain logdrop {
+    limit rate 5/minute burst 10 packets log prefix "honeynet egress-drop: " level warn
+    counter drop
+  }
+
+  # FTP/TFTP data channels become `related` instead of being dropped as new
+  chain helpers_pre {
+    type filter hook prerouting priority filter; policy accept;
+    tcp dport 21 ct helper set "ftp-std"
+    udp dport 69 ct helper set "tftp-std"
+  }
+  chain helpers_out {
+    type filter hook output priority filter; policy accept;
+    tcp dport 21 ct helper set "ftp-std"
+    udp dport 69 ct helper set "tftp-std"
+  }
+}

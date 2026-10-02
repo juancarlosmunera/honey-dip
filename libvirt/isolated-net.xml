@@ -1,0 +1,17 @@
+<!--
+  Isolated libvirt network for the analysis sandbox.
+  No <forward> element: libvirt gives the guests no NAT and no route to the
+  LAN or the internet. Guests can reach each other and the host's bridge
+  address (10.99.0.1, which also serves DHCP).
+  If you later add an INetSim VM to fake the internet, give it 10.99.0.2 and
+  point the sandbox's resolver at it.
+-->
+<network>
+  <name>honey-sandbox</name>
+  <bridge name="virbr-sbx" stp="on" delay="0"/>
+  <ip address="10.99.0.1" netmask="255.255.255.0">
+    <dhcp>
+      <range start="10.99.0.10" end="10.99.0.50"/>
+    </dhcp>
+  </ip>
+</network>

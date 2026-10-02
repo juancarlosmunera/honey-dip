@@ -121,7 +121,7 @@ firewalled shut, so a sensor pointed at it would silently send nothing.
 
 ## 5. Adding or replacing a sensor
 
-`gen-keys.sh` refuses to overwrite `wireguard/out/`. For one more sensor:
+`gen-keys.sh` refuses to overwrite existing keys in `wireguard/out/`. For one more sensor:
 
 ```
 umask 077; mkdir wireguard/out/sensor04

@@ -1,0 +1,125 @@
+#!/usr/sbin/nft -f
+# honey-dip: nftables ruleset for an ICS (Conpot) SENSOR
+#
+# Differs from sensor.nft in two deliberate ways, both for believability:
+#
+#   inbound : only the ICS/PLC ports are open, NOT 1-64000. A real field
+#             device exposes its fieldbus + a web HMI + SNMP, nothing else.
+#             An IP answering Modbus AND SSH AND SMB AND MSSQL is the loudest
+#             "this is a honeypot" signal there is, so we do not open them.
+#   outbound: Conpot never fetches attacker payloads (unlike Cowrie), so the
+#             payload-fetch egress (FTP/TFTP/arbitrary high ports) is gone.
+#             Egress is a strict allowlist: the tunnel to the hive, DNS, NTP,
+#             and 80/443 for maintenance (apt + image pulls) only. Anything
+#             else a hijacked box would attempt is dropped and logged under
+#             the kernel prefix "honeynet egress-drop".
+#
+# Port set below matches Conpot's `default` (Siemens S7) template as published
+# by T-Pot (docker/conpot/docker-compose.yml): 80, 102, 502, 44818 tcp and
+# 161, 47808 udp. Extend ics_tcp / ics_udp for other templates:
+#   IEC104 2404/tcp · IPMI 623/udp · guardian_ast 10001/tcp ·
+#   kamstrup_382 1025,50100/tcp · Conpot FTP host-port 2121/tcp.
+#
+# Docker/prerouting rationale and the "replace only our table" choice are the
+# same as sensor.nft; see that file's header. Install the same way:
+#   set pub (ip -br link), hive_pub_ip, admin_ips; cp to the nft main file;
+#   nft -c -f then systemctl enable --now nftables. bootstrap.sh renders the
+#   first three for you when invoked with the sensor role.
+
+define pub         = "eth0"
+define wg          = "wg0"
+define wg_port     = 51820
+define wg_net      = 10.77.0.0/24
+define hive_wg     = 10.77.0.1
+define admin_wg    = 10.77.0.2
+define hive_pub_ip = 203.0.113.1
+define admin_ips   = { 203.0.113.10 }
+
+define ics_tcp = { 80, 102, 502, 44818 }
+define ics_udp = { 161, 47808 }
+
+table inet honeynet
+delete table inet honeynet
+
+table inet honeynet {
+
+  # ---- what the internet may reach, decided before Docker's DNAT -----------
+  chain edge {
+    type filter hook prerouting priority mangle; policy accept;
+    iifname != $pub return
+    ct state established,related return
+    ip saddr $hive_pub_ip udp dport $wg_port return
+    tcp dport $ics_tcp return comment "ICS honeypot"
+    udp dport $ics_udp return comment "ICS honeypot"
+    meta l4proto { icmp, icmpv6 } return
+    ip saddr $admin_ips tcp dport 64295 return comment "BREAK-GLASS"
+    counter drop comment "a PLC exposes only its ICS ports"
+  }
+
+  # ---- traffic for this host -----------------------------------------------
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iifname $pub jump in_pub
+    iifname $wg  jump in_wg
+    accept comment "lo and Docker bridges"
+  }
+
+  chain in_pub {
+    ip saddr $hive_pub_ip udp dport $wg_port accept
+    tcp dport $ics_tcp accept comment "in case a component uses host networking"
+    udp dport $ics_udp accept
+    icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 20/second accept
+    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-redirect, echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
+    ip saddr $admin_ips tcp dport 64295 accept comment "BREAK-GLASS"
+    counter drop
+  }
+
+  chain in_wg {
+    ip saddr $admin_wg tcp dport { 22, 64295 } accept
+    ip saddr $hive_wg  tcp dport { 22, 64295 } accept comment "deploy.sh runs on the hive"
+    ip saddr $wg_net   icmp type echo-request accept
+    counter drop
+  }
+
+  # ---- routed traffic: the Conpot containers --------------------------------
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iifname $pub oifname != { $pub, $wg } accept comment "to Conpot; edge already vetted the port"
+    oifname $pub jump egress
+    oifname $wg ip daddr $hive_wg tcp dport 64294 accept comment "logstash -> hive intake"
+    iifname != { $pub, $wg } oifname != { $pub, $wg } accept comment "bridge to bridge"
+    counter drop
+  }
+
+  # ---- strict egress allowlist ---------------------------------------------
+  chain output {
+    type filter hook output priority filter; policy drop;
+    ct state established,related accept
+    oif lo accept
+    oifname $wg ip daddr $hive_wg tcp dport 64294 accept comment "logstash -> hive intake"
+    oifname $wg ip daddr $wg_net icmp type echo-request accept
+    oifname $pub jump egress
+    accept comment "Docker bridges"
+  }
+
+  # Only new connections reach here; replies were accepted above. No
+  # payload-fetch ports: Conpot does not download anything.
+  chain egress {
+    udp dport $wg_port accept comment "tunnel to the hive"
+    udp dport { 53, 123 } accept
+    tcp dport 53 accept
+    udp sport 68 udp dport 67 accept comment "DHCP"
+    icmp type echo-request accept
+    tcp dport { 80, 443 } accept comment "MAINTENANCE ONLY: apt + docker image pulls"
+    jump logdrop
+  }
+
+  chain logdrop {
+    limit rate 5/minute burst 10 packets log prefix "honeynet egress-drop: " level warn
+    counter drop
+  }
+}

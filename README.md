@@ -102,7 +102,10 @@ cloud-init/user-data.yaml    first-boot user "honey" (key, passwordless sudo) fo
 bootstrap.sh                 runs on each VPS: packages, passwordless sudo, tunnel, firewall; also close / verify
 wireguard/gen-keys.sh        generates wg0.conf for hive, admin and each sensor
 firewall/hive.nft            nftables ruleset for the hive (bootstrap renders it)
-firewall/sensor.nft          nftables ruleset for a sensor (bootstrap renders it)
+firewall/sensor.nft          nftables ruleset for a general sensor (bootstrap renders it)
+firewall/sensor-ics.nft      tightened ruleset for an ICS sensor: ICS ports only, strict egress
+ics/extract-template.sh      pull Conpot's real template out of the image to customise it
+docs/ICS.md                  building a believable ICS/SCADA (Conpot) sensor: profile, identity, verification
 scripts/check-exposure.sh    verifies what a VM exposes, from outside and over wg
 scripts/pack-samples.sh      pulls captured samples into an encrypted archive + ISO
 libvirt/isolated-net.xml     isolated libvirt network for the sandbox

@@ -57,7 +57,7 @@ table inet honeynet {
     tcp dport $ics_tcp return comment "ICS honeypot"
     udp dport $ics_udp return comment "ICS honeypot"
     meta l4proto { icmp, icmpv6 } return
-    ip saddr $admin_ips tcp dport 64295 return comment "BREAK-GLASS"
+    ip saddr $admin_ips tcp dport { 22, 64295 } return comment "BREAK-GLASS"
     counter drop comment "a PLC exposes only its ICS ports"
   }
 
@@ -77,7 +77,7 @@ table inet honeynet {
     udp dport $ics_udp accept
     icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 20/second accept
     icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-redirect, echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
-    ip saddr $admin_ips tcp dport 64295 accept comment "BREAK-GLASS"
+    ip saddr $admin_ips tcp dport { 22, 64295 } accept comment "BREAK-GLASS"
     counter drop
   }
 

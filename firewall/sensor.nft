@@ -58,7 +58,7 @@ table inet honeynet {
     tcp dport 1-64000 return comment "honeypots"
     udp dport 1-64000 return comment "honeypots"
     meta l4proto { icmp, icmpv6 } return
-    ip saddr $admin_ips tcp dport 64295 return comment "BREAK-GLASS"
+    ip saddr $admin_ips tcp dport { 22, 64295 } return comment "BREAK-GLASS"
     counter drop comment "management ports from the internet"
   }
 
@@ -78,7 +78,7 @@ table inet honeynet {
     udp dport 1-64000 accept
     icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 20/second accept
     icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-redirect, echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
-    ip saddr $admin_ips tcp dport 64295 accept comment "BREAK-GLASS"
+    ip saddr $admin_ips tcp dport { 22, 64295 } accept comment "BREAK-GLASS"
     counter drop
   }
 

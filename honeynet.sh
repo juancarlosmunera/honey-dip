@@ -276,7 +276,7 @@ cmd_status() {
   printf '%-9s %-16s %-10s %-8s %-6s %s\n' NAME HOST STATE TPOT CONTS EGRESS-DROPS-24H
   while IFS=$'\t' read -r name user host wg state; do
     local out
-    out=$(ssh "${SSH_BASE[@]}" -o ConnectTimeout=5 -p 64295 "$user@$wg" \
+    out=$(ssh -n "${SSH_BASE[@]}" -o ConnectTimeout=5 -p 64295 "$user@$wg" \
       'printf "%s %s %s" "$(systemctl is-active tpot)" "$(docker ps -q 2>/dev/null | wc -l)" "$(sudo journalctl -k --since -24h 2>/dev/null | grep -c egress-drop)"' 2>/dev/null \
       || echo "unreachable - -")
     # shellcheck disable=SC2086

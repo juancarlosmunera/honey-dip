@@ -8,3 +8,7 @@ wireguard/out/
 *.tgz
 *.tar.gz
 samples/
+
+# python bytecode
+__pycache__/
+*.pyc

@@ -7,8 +7,10 @@
 #
 #   ics_tcp/ics_udp : the PLC's native surface, answered by Conpot.
 #   capture_tcp     : where malware actually arrives as files. Cowrie
-#                     SSH/Telnet (22/23) catches wget/curl/tftp droppers, and
-#                     Dionaea FTP/SMB (21/445) catches uploads and SMB worms.
+#                     SSH (22) catches wget/curl/tftp droppers, and Dionaea
+#                     FTP/SMB (21/445) catches uploads and SMB worms. Telnet
+#                     (23) is deliberately NOT opened: the SSH identity this
+#                     box wears (SCALANCE) ships with Telnet disabled.
 #                     Conpot itself never receives a file. A field device
 #                     answering SSH and SMB next to S7comm is a weaker
 #                     disguise; that is the price of capturing samples. For a
@@ -48,7 +50,7 @@ define admin_ips   = { 203.0.113.10 }
 
 define ics_tcp = { 80, 102 }      # Siemens S7-300 native: web + S7comm. Add 502/44818 only if the device really has them.
 define ics_udp = { 161 }          # SNMP. Add 47808 (BACnet) only for a BACnet device.
-define capture_tcp = { 21, 22, 23, 445 }  # malware capture: Dionaea FTP, Cowrie SSH/Telnet, Dionaea SMB
+define capture_tcp = { 21, 22, 445 }  # malware capture: Dionaea FTP + Cowrie SSH + Dionaea SMB. 23/Telnet closed on purpose: a real SSH-only SCALANCE has no Telnet.
 
 table inet honeynet
 delete table inet honeynet

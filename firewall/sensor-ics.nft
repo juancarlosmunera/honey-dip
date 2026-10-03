@@ -1,18 +1,24 @@
 #!/usr/sbin/nft -f
-# honey-dip: nftables ruleset for an ICS (Conpot) SENSOR
+# honey-dip: nftables ruleset for an ICS (Conpot) SENSOR that also captures
+# malware.
 #
-# Differs from sensor.nft in two deliberate ways, both for believability:
+# Differs from sensor.nft on the inbound side: two explicit port sets, NOT
+# 1-64000.
 #
-#   inbound : only the ICS/PLC ports are open, NOT 1-64000. A real field
-#             device exposes its fieldbus + a web HMI + SNMP, nothing else.
-#             An IP answering Modbus AND SSH AND SMB AND MSSQL is the loudest
-#             "this is a honeypot" signal there is, so we do not open them.
-#   outbound: Conpot never fetches attacker payloads (unlike Cowrie), so the
-#             payload-fetch egress (FTP/TFTP/arbitrary high ports) is gone.
-#             Egress is a strict allowlist: the tunnel to the hive, DNS, NTP,
-#             and 80/443 for maintenance (apt + image pulls) only. Anything
-#             else a hijacked box would attempt is dropped and logged under
-#             the kernel prefix "honeynet egress-drop".
+#   ics_tcp/ics_udp : the PLC's native surface, answered by Conpot.
+#   capture_tcp     : where malware actually arrives as files. Cowrie
+#                     SSH/Telnet (22/23) catches wget/curl/tftp droppers, and
+#                     Dionaea FTP/SMB (21/445) catches uploads and SMB worms.
+#                     Conpot itself never receives a file. A field device
+#                     answering SSH and SMB next to S7comm is a weaker
+#                     disguise; that is the price of capturing samples. For a
+#                     pure ICS decoy, delete the capture_tcp edge rule.
+#
+# Outbound is the same as sensor.nft. Cowrie and Dionaea fetch attacker
+# payloads, so egress allows FTP/TFTP/HTTP(S) and rate-capped high ports, but
+# blocks private ranges and the ports a hijacked box would use to spread
+# (SSH, Telnet, SMB, SMTP, ...). Drops are logged under the kernel prefix
+# "honeynet egress-drop".
 #
 # Port set below is the Siemens S7-300 native surface: S7comm (102), web (80)
 # and SNMP (161/udp) - what a real S7-300 PROFINET CPU actually exposes. It
@@ -42,6 +48,7 @@ define admin_ips   = { 203.0.113.10 }
 
 define ics_tcp = { 80, 102 }      # Siemens S7-300 native: web + S7comm. Add 502/44818 only if the device really has them.
 define ics_udp = { 161 }          # SNMP. Add 47808 (BACnet) only for a BACnet device.
+define capture_tcp = { 21, 22, 23, 445 }  # malware capture: Dionaea FTP, Cowrie SSH/Telnet, Dionaea SMB
 
 table inet honeynet
 delete table inet honeynet
@@ -56,9 +63,10 @@ table inet honeynet {
     ip saddr $hive_pub_ip udp dport $wg_port return
     tcp dport $ics_tcp return comment "ICS honeypot"
     udp dport $ics_udp return comment "ICS honeypot"
+    tcp dport $capture_tcp return comment "malware capture"
     meta l4proto { icmp, icmpv6 } return
     ip saddr $admin_ips tcp dport { 22, 64295 } return comment "BREAK-GLASS"
-    counter drop comment "a PLC exposes only its ICS ports"
+    counter drop comment "only the ICS and capture ports are exposed"
   }
 
   # ---- traffic for this host -----------------------------------------------
@@ -88,12 +96,12 @@ table inet honeynet {
     counter drop
   }
 
-  # ---- routed traffic: the Conpot containers --------------------------------
+  # ---- routed traffic: the honeypot containers ------------------------------
   chain forward {
     type filter hook forward priority filter; policy drop;
     ct state established,related accept
     ct state invalid drop
-    iifname $pub oifname != { $pub, $wg } accept comment "to Conpot; edge already vetted the port"
+    iifname $pub oifname != { $pub, $wg } accept comment "to the honeypots; edge already vetted the port"
     oifname $pub jump egress
     oifname $wg ip daddr $hive_wg tcp dport 64294 accept comment "logstash -> hive intake"
     iifname != { $pub, $wg } oifname != { $pub, $wg } accept comment "bridge to bridge"
@@ -111,15 +119,26 @@ table inet honeynet {
     accept comment "Docker bridges"
   }
 
-  # Only new connections reach here; replies were accepted above. No
-  # payload-fetch ports: Conpot does not download anything.
+  # Only new connections reach here; replies were accepted above. Same as
+  # sensor.nft: Cowrie and Dionaea fetch payloads.
   chain egress {
     udp dport $wg_port accept comment "tunnel to the hive"
     udp dport { 53, 123 } accept
     tcp dport 53 accept
     udp sport 68 udp dport 67 accept comment "DHCP"
-    icmp type echo-request accept
-    tcp dport { 80, 443 } accept comment "MAINTENANCE ONLY: apt + docker image pulls"
+    meta l4proto { icmp, icmpv6 } accept
+
+    # a hijacked sensor must not become a scanner, relay or pivot
+    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16 } jump logdrop
+    ip6 daddr fc00::/7 jump logdrop
+    tcp dport { 22, 23, 25, 110, 135, 139, 143, 445, 465, 587, 993, 995, 1433, 3306, 3389, 5432, 5900, 6379 } jump logdrop
+    udp dport { 137, 138, 1900, 11211 } jump logdrop
+
+    # payload fetches (wget/curl/ftpget/tftp in Cowrie etc.), updates, image pulls
+    tcp dport { 21, 80, 443 } accept
+    udp dport 69 accept
+    tcp dport 1024-65535 limit rate 60/minute burst 120 packets accept comment "payloads on odd ports; capped so a breakout cannot scan"
+    udp dport 1024-65535 limit rate 60/minute burst 120 packets accept
     jump logdrop
   }
 

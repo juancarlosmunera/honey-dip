@@ -1,0 +1,26 @@
+# Appended to the HIVE logstash /etc/logstash/http_input.conf (copy kept at
+# ~/tpotce/overrides/logstash/http_input.conf, bind-mounted ro over it in
+# docker-compose.yml; original saved as http_input.conf.orig). Applied 2026-10-03.
+
+# Filter section (honey-dip)
+# Conpot logs SNMP request/response as {"oid","val"} objects but S7 events log
+# them as strings. Elasticsearch maps both fields as text from the first S7
+# event, so every SNMP event was rejected with a 400. Flatten the objects to
+# "oid = val" text and keep the parts as snmp_<field>_oid / snmp_<field>_val.
+filter {
+  if [type] == "ConPot" {
+    ruby {
+      code => '
+        ["request", "response"].each do |f|
+          v = event.get(f)
+          next unless v.is_a?(Hash)
+          oid = v["oid"].to_s
+          val = v["val"].to_s
+          event.set("snmp_#{f}_oid", oid) unless oid.empty?
+          event.set("snmp_#{f}_val", val) unless val.empty?
+          event.set(f, val.empty? ? oid : "#{oid} = #{val}")
+        end
+      '
+    }
+  }
+}

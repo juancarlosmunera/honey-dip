@@ -9,9 +9,14 @@
 # the running container, fixes only the setMaxAccess keywords, and bind-mounts
 # them read-only over the originals for one Conpot service. No image rebuild.
 #
-#   conpot-mibfix.sh [service]        (default: conpot_s7300)
+# Only apply to a service whose template sets realistic IF/IP-MIB values: the
+# stock IEC104 template, once its tables answer, leaks the Docker bridge IP
+# (172.17.0.2) and Conpot's default MAC -- worse than the noAccess it replaces.
 #
-# Idempotent. Backs up docker-compose.yml before editing.
+#   conpot-mibfix.sh [compose-service]   (default: conpot_s7300)
+#
+# The argument is the compose service key (stock T-Pot uses e.g. conpot_IEC104
+# for container conpot_iec104). Idempotent. Backs up docker-compose.yml first.
 set -euo pipefail
 
 SVC="${1:-conpot_s7300}"
@@ -20,10 +25,12 @@ CF=docker-compose.yml
 D="$HOME/tpotce/data/conpot/mibfix"
 PM=/usr/lib/python3.12/site-packages/pysnmp_mibs
 mkdir -p "$D"
+CTR=$(awk -v svc="  $SVC:" '$0==svc{f=1;next} f&&/^  [^ ]/{f=0} f&&/container_name:/{print $2; exit}' "$CF")
+[ -n "$CTR" ] || { echo "service $SVC not found in $CF" >&2; exit 1; }
 
 for m in IF-MIB IP-MIB; do
   if [ ! -s "$D/$m.py" ]; then
-    docker cp "$SVC:$PM/$m.py" "$D/$m.py"
+    docker cp "$CTR:$PM/$m.py" "$D/$m.py"
     sed -i -E 's/setMaxAccess\("readonly"\)/setMaxAccess("read-only")/g;
                s/setMaxAccess\("readwrite"\)/setMaxAccess("read-write")/g;
                s/setMaxAccess\("readcreate"\)/setMaxAccess("read-create")/g;
@@ -34,26 +41,25 @@ for m in IF-MIB IP-MIB; do
   fi
 done
 
-# Insert the two mounts after the service's last volume line (its template mount).
-python3 - "$CF" "$SVC" "$D" "$PM" <<'PY'
-import sys, re
+# Append the two mounts after the last entry of the service's volumes list.
+python3 - "$CF" "$SVC" "$D" "$PM" <<'PY2'
+import sys, re, shutil, time
 p, svc, d, pm = sys.argv[1:5]
 s = open(p).read()
 mounts = [f"     - {d}/{m}.py:{pm}/{m}.py:ro" for m in ("IF-MIB", "IP-MIB")]
-if all(m in s for m in mounts):
-    print("[*] mounts already present"); sys.exit(0)
-blk = re.search(rf"^  {re.escape(svc)}:\n(?:(?!^  \S).*\n)*", s, re.M)
+blk = re.search(rf"^  {re.escape(svc)}:\n(?:(?!^  \S|^# ).*\n)*", s, re.M)
 assert blk, f"service {svc} not found"
-anchor = re.search(r"^     - .*:/usr/lib/conpot-template:ro\n", blk.group(0), re.M)
-assert anchor, "template mount not found in service block"
-at = blk.start() + anchor.end()
-import shutil, time
+if all(m in blk.group(0) for m in mounts):
+    print("[*] mounts already present"); sys.exit(0)
+vol = re.search(r"^    volumes:\n((?:^     - .*\n)+)", blk.group(0), re.M)
+assert vol, "volumes list not found in service block"
+at = blk.start() + vol.end()
 shutil.copy(p, f"{p}.bak-mibfix-{time.strftime('%Y%m%d%H%M%S', time.gmtime())}")
 open(p, "w").write(s[:at] + "".join(m + "\n" for m in mounts) + s[at:])
 print("[*] inserted MIB mounts")
-PY
+PY2
 
 docker compose config >/dev/null && echo "[*] compose ok"
 docker compose up -d --no-deps --force-recreate "$SVC"
 sleep 12
-docker logs "$SVC" 2>&1 | grep -E "server started" | tail -2
+docker logs "$CTR" 2>&1 | grep -E "server started" | tail -2

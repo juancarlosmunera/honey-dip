@@ -1,0 +1,204 @@
+<core>
+    <template>
+        <!-- Siemens SIMATIC S7-300 CPU 315-2 PN/DP -->
+        <entity name="unit">S7-300</entity>
+        <entity name="vendor">Siemens</entity>
+        <entity name="description">Siemens SIMATIC S7-300 CPU 315-2 PN/DP</entity>
+        <entity name="protocols">s7comm, SNMP</entity>
+        <entity name="creator">cybersecpros</entity>
+    </template>
+    <databus>
+        <key_value_mappings>
+            <!-- Plant / site identity -->
+            <key name="FacilityName">
+                <value type="value">"Pump Station 2"</value>
+            </key>
+            <key name="SystemName">
+                <value type="value">"PLC-01"</value>
+            </key>
+            <key name="SystemDescription">
+                <value type="value">"CPU 315-2 PN/DP"</value>
+            </key>
+            <key name="Uptime">
+                <value type="function">conpot.emulators.misc.uptime.Uptime</value>
+            </key>
+
+            <!-- SNMP system group -->
+            <key name="sysObjectID">
+                <value type="value">"1.3.6.1.4.1.4196.1.1.5.2.21"</value>
+            </key>
+            <key name="sysContact">
+                <value type="value">"scada@ps2.local"</value>
+            </key>
+            <key name="sysName">
+                <value type="value">"PLC-01"</value>
+            </key>
+            <key name="sysLocation">
+                <value type="value">"Pump Station 2, Cabinet B"</value>
+            </key>
+            <key name="sysServices">
+                <value type="value">"72"</value>
+            </key>
+            <key name="sysDescr">
+                <value type="value">"Siemens, SIMATIC S7, CPU 315-2 PN/DP, 6ES7 315-2EH13-0AB0, HW: 3, FW: V2.6"</value>
+            </key>
+
+            <!-- IF-MIB: single PN/IO onboard port -->
+            <key name="ifNumber">
+                <value type="value">1</value>
+            </key>
+            <key name="ifIndex">
+                <value type="value">1</value>
+            </key>
+            <key name="ifDescr">
+                <value type="value">"Siemens, SIMATIC NET, CPU 315-2 PN/DP, 6ES7 315-2EH13-0AB0, HW: 3, FW: V2.6, X2 PN-IO onboard, Port 1, 100Mbit full duplex"</value>
+            </key>
+            <key name="ifType">
+                <value type="value">6</value>
+            </key>
+            <key name="ifMtu">
+                <value type="value">1500</value>
+            </key>
+            <key name="ifSpeed">
+                <value type="value">100000000</value>
+            </key>
+            <key name="ifPhysAddress">
+                <value type="value">bytes.fromhex("000e8c5f2a71")</value>
+            </key>
+            <key name="ifAdminStatus">
+                <value type="value">1</value>
+            </key>
+            <key name="ifOperStatus">
+                <value type="value">1</value>
+            </key>
+            <key name="ifLastChange">
+                <value type="value">0</value>
+            </key>
+            <key name="ifInOctets">
+                <value type="function">conpot.emulators.misc.sysinfo.BytesRecv</value>
+            </key>
+            <key name="ifOutOctets">
+                <value type="function">conpot.emulators.misc.sysinfo.BytesSent</value>
+            </key>
+            <key name="ifInUcastPkts">
+                <value type="function">conpot.emulators.misc.sysinfo.PacketsRecv</value>
+            </key>
+            <key name="ifOutUcastPkts">
+                <value type="function">conpot.emulators.misc.sysinfo.PacketsSent</value>
+            </key>
+            <key name="ifInDiscards">
+                <value type="value">0</value>
+            </key>
+            <key name="ifOutDiscards">
+                <value type="value">0</value>
+            </key>
+            <key name="ifInErrors">
+                <value type="value">0</value>
+            </key>
+            <key name="ifOutErrors">
+                <value type="value">0</value>
+            </key>
+
+            <!-- IP-MIB: single-address stack -->
+            <key name="ipForwarding">
+                <value type="value">2</value>
+            </key>
+            <key name="ipDefaultTTL">
+                <value type="value">64</value>
+            </key>
+            <key name="ipAdEntAddr">
+                <value type="value">"192.168.0.1"</value>
+            </key>
+            <key name="ipAdEntIfIndex">
+                <value type="value">1</value>
+            </key>
+            <key name="ipAdEntNetMask">
+                <value type="value">"255.255.255.0"</value>
+            </key>
+            <key name="ipAdEntBcastAddr">
+                <value type="value">1</value>
+            </key>
+            <key name="ipAdEntReasmMaxSize">
+                <value type="value">65535</value>
+            </key>
+
+            <!-- ipNetToMedia (ARP): plausible plant neighbors on 192.168.0.0/24 -->
+            <key name="ipNetToMediaIfIndex_1">
+                <value type="value">1</value>
+            </key>
+            <key name="ipNetToMediaPhysAddress_1">
+                <value type="value">bytes.fromhex("000e8ca11b02")</value>
+            </key>
+            <key name="ipNetToMediaNetAddress_1">
+                <value type="value">"192.168.0.254"</value>
+            </key>
+            <key name="ipNetToMediaType_1">
+                <value type="value">3</value>
+            </key>
+            <key name="ipNetToMediaIfIndex_2">
+                <value type="value">1</value>
+            </key>
+            <key name="ipNetToMediaPhysAddress_2">
+                <value type="value">bytes.fromhex("001b1b7c4d10")</value>
+            </key>
+            <key name="ipNetToMediaNetAddress_2">
+                <value type="value">"192.168.0.10"</value>
+            </key>
+            <key name="ipNetToMediaType_2">
+                <value type="value">3</value>
+            </key>
+
+            <!-- Modbus memory (unchanged, still referenced by modbus sub-template) -->
+            <key name="memoryModbusSlave0BlockA">
+                <value type="value">[random.randint(0,1) for b in range(0,128)]</value>
+            </key>
+            <key name="memoryModbusSlave0BlockB">
+                <value type="value">[random.randint(0,1) for b in range(0,32)]</value>
+            </key>
+            <key name="memoryModbusSlave255BlockA">
+                <value type="value">[random.randint(0,1) for b in range(0,128)]</value>
+            </key>
+            <key name="memoryModbusSlave255BlockB">
+                <value type="value">[random.randint(0,1) for b in range(0,32)]</value>
+            </key>
+            <key name="memoryModbusSlave1BlockA">
+                <value type="value">[random.randint(0,1) for b in range(0,128)]</value>
+            </key>
+            <key name="memoryModbusSlave1BlockB">
+                <value type="value">[random.randint(0,1) for b in range(0,32)]</value>
+            </key>
+            <key name="memoryModbusSlave2BlockC">
+                <value type="value">[random.randint(0,1) for b in range(0,8)]</value>
+            </key>
+            <key name="memoryModbusSlave2BlockD">
+                <value type="value">[0 for b in range(0,32)]</value>
+            </key>
+
+            <!-- S7 identity -->
+            <key name="Copyright">
+                <value type="value">"Original Siemens Equipment"</value>
+            </key>
+            <key name="s7_id">
+                <value type="value">"S C-C4U183652024"</value>
+            </key>
+            <key name="s7_module_type">
+                <value type="value">"CPU 315-2 PN/DP"</value>
+            </key>
+            <key name="s7_mlfb">
+                <value type="value">"6ES7 315-2EH13-0AB0"</value>
+            </key>
+            <key name="s7_firmware">
+                <value type="value">"V 2.6.0"</value>
+            </key>
+            <key name="s7_plant_id">
+                <value type="value">"Line 1 / Cell A"</value>
+            </key>
+            <key name="s7_location">
+                <value type="value">"Cabinet B"</value>
+            </key>
+            <key name="empty">
+                <value type="value">""</value>
+            </key>
+        </key_value_mappings>
+    </databus>
+</core>

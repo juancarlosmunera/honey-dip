@@ -1,0 +1,147 @@
+<snmp enabled="True" host="0.0.0.0" port="161">
+    <config>
+        <!-- Per-command delays -->
+        <entity name="tarpit" command="get">0.1;0.2</entity>
+        <entity name="tarpit" command="set">0.1;0.2</entity>
+        <entity name="tarpit" command="next">0.0;0.1</entity>
+        <entity name="tarpit" command="bulk">0.2;0.4</entity>
+
+        <!-- DoS evasion thresholds (req_per_ip/minute;req_overall/minute) -->
+        <entity name="evasion" command="get">120;240</entity>
+        <entity name="evasion" command="set">120;240</entity>
+        <entity name="evasion" command="next">240;600</entity>
+        <entity name="evasion" command="bulk">120;240</entity>
+    </config>
+    <mibs>
+        <mib name="SNMPv2-MIB">
+            <symbol name="sysDescr">
+                <value>sysDescr</value>
+            </symbol>
+            <symbol name="sysObjectID">
+                <value>sysObjectID</value>
+            </symbol>
+            <symbol name="sysUpTime">
+                <value>Uptime</value>
+            </symbol>
+            <symbol name="sysContact">
+                <value>sysContact</value>
+            </symbol>
+            <symbol name="sysName">
+                <value>sysName</value>
+            </symbol>
+            <symbol name="sysLocation">
+                <value>sysLocation</value>
+            </symbol>
+            <symbol name="sysServices">
+                <value>sysServices</value>
+            </symbol>
+        </mib>
+
+        <mib name="IF-MIB">
+            <symbol name="ifNumber">
+                <value>ifNumber</value>
+            </symbol>
+            <symbol name="ifIndex" instance="1">
+                <value>ifIndex</value>
+            </symbol>
+            <symbol name="ifDescr" instance="1">
+                <value>ifDescr</value>
+            </symbol>
+            <symbol name="ifType" instance="1">
+                <value>ifType</value>
+            </symbol>
+            <symbol name="ifMtu" instance="1">
+                <value>ifMtu</value>
+            </symbol>
+            <symbol name="ifSpeed" instance="1">
+                <value>ifSpeed</value>
+            </symbol>
+            <symbol name="ifPhysAddress" instance="1">
+                <value>ifPhysAddress</value>
+            </symbol>
+            <symbol name="ifAdminStatus" instance="1">
+                <value>ifAdminStatus</value>
+            </symbol>
+            <symbol name="ifOperStatus" instance="1">
+                <value>ifOperStatus</value>
+            </symbol>
+            <symbol name="ifLastChange" instance="1">
+                <value>ifLastChange</value>
+            </symbol>
+            <symbol name="ifInOctets" instance="1">
+                <value>ifInOctets</value>
+            </symbol>
+            <symbol name="ifInUcastPkts" instance="1">
+                <value>ifInUcastPkts</value>
+            </symbol>
+            <symbol name="ifInDiscards" instance="1">
+                <value>ifInDiscards</value>
+            </symbol>
+            <symbol name="ifInErrors" instance="1">
+                <value>ifInErrors</value>
+            </symbol>
+            <symbol name="ifOutOctets" instance="1">
+                <value>ifOutOctets</value>
+            </symbol>
+            <symbol name="ifOutUcastPkts" instance="1">
+                <value>ifOutUcastPkts</value>
+            </symbol>
+            <symbol name="ifOutDiscards" instance="1">
+                <value>ifOutDiscards</value>
+            </symbol>
+            <symbol name="ifOutErrors" instance="1">
+                <value>ifOutErrors</value>
+            </symbol>
+        </mib>
+
+        <mib name="IP-MIB">
+            <symbol name="ipForwarding">
+                <value>ipForwarding</value>
+            </symbol>
+            <symbol name="ipDefaultTTL">
+                <value>ipDefaultTTL</value>
+            </symbol>
+            <symbol name="ipAdEntAddr" instance="192.168.0.1">
+                <value>ipAdEntAddr</value>
+            </symbol>
+            <symbol name="ipAdEntIfIndex" instance="192.168.0.1">
+                <value>ipAdEntIfIndex</value>
+            </symbol>
+            <symbol name="ipAdEntNetMask" instance="192.168.0.1">
+                <value>ipAdEntNetMask</value>
+            </symbol>
+            <symbol name="ipAdEntBcastAddr" instance="192.168.0.1">
+                <value>ipAdEntBcastAddr</value>
+            </symbol>
+            <symbol name="ipAdEntReasmMaxSize" instance="192.168.0.1">
+                <value>ipAdEntReasmMaxSize</value>
+            </symbol>
+
+            <symbol name="ipNetToMediaIfIndex" instance="1.192.168.0.254">
+                <value>ipNetToMediaIfIndex_1</value>
+            </symbol>
+            <symbol name="ipNetToMediaPhysAddress" instance="1.192.168.0.254">
+                <value>ipNetToMediaPhysAddress_1</value>
+            </symbol>
+            <symbol name="ipNetToMediaNetAddress" instance="1.192.168.0.254">
+                <value>ipNetToMediaNetAddress_1</value>
+            </symbol>
+            <symbol name="ipNetToMediaType" instance="1.192.168.0.254">
+                <value>ipNetToMediaType_1</value>
+            </symbol>
+
+            <symbol name="ipNetToMediaIfIndex" instance="1.192.168.0.10">
+                <value>ipNetToMediaIfIndex_2</value>
+            </symbol>
+            <symbol name="ipNetToMediaPhysAddress" instance="1.192.168.0.10">
+                <value>ipNetToMediaPhysAddress_2</value>
+            </symbol>
+            <symbol name="ipNetToMediaNetAddress" instance="1.192.168.0.10">
+                <value>ipNetToMediaNetAddress_2</value>
+            </symbol>
+            <symbol name="ipNetToMediaType" instance="1.192.168.0.10">
+                <value>ipNetToMediaType_2</value>
+            </symbol>
+        </mib>
+    </mibs>
+</snmp>

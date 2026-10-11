@@ -123,7 +123,7 @@ def chart_services(data):
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(BASE)
-    fig.text(0.02, 1 - 0.32 / (0.33 * n + 1.9), "Unique attacker IPs per exposed service", fontsize=14, fontweight="bold", color=INK)
+    fig.text(0.02, 1 - 0.32 / (0.33 * n + 1.9), "Unique source IPs per exposed service", fontsize=14, fontweight="bold", color=INK)
     fig.text(0.02, 1 - 0.62 / (0.33 * n + 1.9),
              "honey-dip T-Pot honeynet, 2-10 Oct 2026 (UTC); own/admin traffic excluded; services with 5+ source IPs",
              fontsize=9.5, color=INK2)
